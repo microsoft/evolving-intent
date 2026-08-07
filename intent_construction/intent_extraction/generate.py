@@ -180,7 +180,9 @@ def main():
     
     samples = DATASET_LOADERS[args.dataset](
         split=args.split,
-        num_samples=args.num_samples,
+        # Select by canonical IDs first; --num_samples can then create a valid
+        # smoke subset without truncating away indexed instances.
+        num_samples=None if args.task_ids_file else args.num_samples,
         shuffle=args.shuffle,
         seed=args.seed
     )
@@ -193,6 +195,8 @@ def main():
         samples = [sample for sample in samples if sample["instance_id"] in selected_ids]
         if len(samples) != len(selected_ids):
             raise RuntimeError("Task index selection produced duplicate or missing samples")
+        if args.num_samples is not None:
+            samples = samples[:args.num_samples]
     print(f"Processing {len(samples)} samples...")
     
     # Initialize extractor
