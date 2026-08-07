@@ -21,7 +21,7 @@
 # ("Function-change design (impl-precursor)").
 #
 # Usage:
-#   ./scripts/swe_bench_verified.sh [MODEL=gpt-5.1] [WORKERS=8] [COUNTERFACTUALS=2] [SEED=42] [TARGET=<extracted.json>]
+#   ./scripts/swe_bench_verified.sh [MODEL=gpt-5.4-mini] [WORKERS=8] [COUNTERFACTUALS=2] [SEED=42]
 #
 # TARGET is the curated G3 target subset fed into argument counterfactual.
 # It defaults to the full Stage-1 extraction output; point it at a curated
@@ -31,7 +31,7 @@
 set -e
 set -o pipefail
 
-MODEL="${1:-gpt-5.1}"
+MODEL="${1:-gpt-5.4-mini}"
 WORKERS="${2:-8}"
 COUNTERFACTUALS="${3:-2}"
 SEED="${4:-42}"
@@ -52,8 +52,8 @@ PAIRED_G1="${PREDECESSOR_DIR}/output/swe_bench_verified/paired_g1.json"
 FINAL_OUT="${PREDECESSOR_DIR}/output/swe_bench_verified/paired_g1_implprec.json"
 FINAL_OUTPUT="${FINAL_DATASET_DIR}/swe_bench_verified_final.json"
 
-# Curated G3 target subset for argument counterfactual (defaults to full pool).
-TARGET="${5:-${EXTRACTED}}"
+TASK_IDS="${CONSTRUCT_DIR}/eval_indices/swe_bench_verified_task_ids.json"
+TARGET="${EXTRACTED}"
 
 mkdir -p "$(dirname "${COND_OUT}")" "$(dirname "${PAIRED}")"
 
@@ -79,7 +79,9 @@ else
     python "${EXTRACTION_DIR}/generate.py" \
         --dataset swe_bench_verified \
         --split test \
+        --task_ids_file "${TASK_IDS}" \
         --model "${MODEL}" \
+        --verif_model "${MODEL}" \
         --batch --batch_size "${WORKERS}" \
         --output "${EXTRACTED}"
 fi

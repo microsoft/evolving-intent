@@ -22,7 +22,7 @@ def register_dataset(
     Register a dataset implementation.
     
     Args:
-        name: Dataset name (e.g., 'gsm8k', 'math')
+        name: Dataset name (currently only ``swe_bench_verified``)
         extractor_cls: Extractor class for this dataset
         verifier_cls: Verifier class for this dataset
     """
@@ -74,25 +74,9 @@ def list_datasets() -> list:
 
 # Auto-register available datasets
 def _auto_register():
-    """Auto-register all available dataset implementations."""
-    # GSM8k
-    from intent_construction.intent_extraction.dataset_impl.gsm8k import GSM8kExtractor, GSM8kVerifier
-    register_dataset("gsm8k", GSM8kExtractor, GSM8kVerifier)
-    
-    # BrowseComp-Plus
-    from intent_construction.intent_extraction.dataset_impl.browsecomp_plus import BrowseCompPlusExtractor, BrowseCompPlusVerifier
-    register_dataset("browsecomp_plus", BrowseCompPlusExtractor, BrowseCompPlusVerifier)
-    
-    # SWE-bench Verified
+    """Register the sole dataset retained on this focused experiment branch."""
     from intent_construction.intent_extraction.dataset_impl.swe_bench_verified import SWEBenchVerifiedExtractor, SWEBenchVerifiedVerifier
     register_dataset("swe_bench_verified", SWEBenchVerifiedExtractor, SWEBenchVerifiedVerifier)
-    
-    # BIRD-SQL (optional — graceful fallback if not yet implemented)
-    try:
-        from intent_construction.intent_extraction.dataset_impl.bird_sql import BirdSqlExtractor, BirdSqlVerifier
-        register_dataset("bird_sql", BirdSqlExtractor, BirdSqlVerifier)
-    except ImportError:
-        pass
 
 
 _auto_register()

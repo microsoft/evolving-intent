@@ -37,7 +37,16 @@ STEP_LIMIT_HARD="${STEP_LIMIT_HARD:-200}"
 HARD_OUTPUT_SUFFIX="${HARD_OUTPUT_SUFFIX:-native_tool200}"
 
 MODELS=("$@")
-[ ${#MODELS[@]} -eq 0 ] && MODELS=("gpt-5.1")
+[ ${#MODELS[@]} -eq 0 ] && MODELS=("gpt-5.4-mini")
+
+if [ "${#MODELS[@]}" -ne 1 ] || [ "${MODELS[0]}" != "gpt-5.4-mini" ]; then
+    echo "ERROR: this experiment branch is locked to exactly one model: gpt-5.4-mini"
+    exit 2
+fi
+if [ "${EVOLVING_INTENT_ALLOWED_MODEL:-}" != "gpt-5.4-mini" ]; then
+    echo "ERROR: set EVOLVING_INTENT_ALLOWED_MODEL=gpt-5.4-mini"
+    exit 2
+fi
 
 LOG_DIR="evaluation/logs/swe"
 mkdir -p "$LOG_DIR"

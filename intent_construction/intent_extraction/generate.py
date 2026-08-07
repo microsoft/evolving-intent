@@ -1,13 +1,4 @@
-"""
-Unified CLI for function + argument extraction across different datasets.
-
-Usage:
-    # Sequential processing
-    python generate.py --dataset gsm8k --num_samples 10
-    
-    # Batch (parallel) processing
-    python generate.py --dataset gsm8k --num_samples 10 --batch --batch_size 5
-"""
+"""SWE-bench Verified function and argument extraction CLI."""
 
 import json
 import argparse
@@ -19,66 +10,6 @@ from datasets import load_dataset
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
 from intent_construction.intent_extraction.registry import get_extractor
-
-
-def load_gsm8k_samples(split: str, num_samples: int = None, shuffle: bool = False, seed: int = 42) -> List[Dict[str, Any]]:
-    """Load GSM8k dataset samples."""
-    dataset = load_dataset("gsm8k", "main")
-    samples = list(dataset[split])
-    
-    # Add IDs and metadata
-    for i, sample in enumerate(samples):
-        sample["id"] = i
-        sample["task"] = "math"
-        sample["split"] = split
-    
-    if shuffle:
-        random.seed(seed)
-        random.shuffle(samples)
-    
-    if num_samples:
-        samples = samples[:num_samples]
-    
-    return samples
-
-
-def load_browsecomp_plus_samples(split: str, num_samples: int = None, shuffle: bool = False, seed: int = 42) -> List[Dict[str, Any]]:
-    """Load BrowseComp-Plus dataset from pre-downloaded decrypted JSONL."""
-    raw_file = Path(__file__).parent / "output" / "browsecomp_plus" / "raw_data.jsonl"
-    
-    if not raw_file.exists():
-        raise FileNotFoundError(
-            f"BrowseComp-Plus data not found: {raw_file}\n"
-            "Download and decrypt first. See intent_extraction/dataset_impl/browsecomp_plus/README.md"
-        )
-    
-    print(f"Loading BrowseComp-Plus from {raw_file}...")
-    samples = []
-    with open(raw_file, "r", encoding="utf-8") as f:
-        for line in f:
-            item = json.loads(line)
-            sample = {
-                "id": item["query_id"],
-                "query_id": item["query_id"],
-                "question": item["query"],
-                "answer": item["answer"],
-                "task": "search",
-                "split": "test",
-                "evidence_docs": item.get("evidence_docs", []),
-                "gold_docs": item.get("gold_docs", []),
-            }
-            samples.append(sample)
-    
-    print(f"Loaded {len(samples)} samples")
-    
-    if shuffle:
-        random.seed(seed)
-        random.shuffle(samples)
-    
-    if num_samples:
-        samples = samples[:num_samples]
-    
-    return samples
 
 
 def load_swe_bench_verified_samples(split: str, num_samples: int = None, shuffle: bool = False, seed: int = 42) -> List[Dict[str, Any]]:
@@ -123,10 +54,22 @@ def load_swe_bench_verified_samples(split: str, num_samples: int = None, shuffle
 
 # Dataset loaders registry
 DATASET_LOADERS = {
-    "gsm8k": load_gsm8k_samples,
-    "browsecomp_plus": load_browsecomp_plus_samples,
     "swe_bench_verified": load_swe_bench_verified_samples,
 }
+
+
+def load_task_ids(path: str) -> set[str]:
+    """Load canonical instance IDs from either the compact or metadata index."""
+    with open(path, encoding="utf-8") as handle:
+        payload = json.load(handle)
+    if isinstance(payload, list):
+        raw_ids = payload
+    elif payload.get("task_ids"):
+        raw_ids = payload["task_ids"]
+    else:
+        raw_ids = [item["original_id"] for item in payload.get("samples", [])]
+    prefix = "extracted-swe_bench_verified-test-"
+    return {task_id.removeprefix(prefix) for task_id in raw_ids}
 
 
 def main():
@@ -136,11 +79,7 @@ def main():
         type=str,
         required=True,
         choices=sorted(DATASET_LOADERS.keys()),
-        help=(
-            f"Dataset to process. Available: {sorted(DATASET_LOADERS.keys())}. "
-            "BIRD-SQL is not loaded here; use "
-            "dataset_impl/bird_sql/extract_selected.py instead."
-        )
+        help=f"Dataset to process. Available: {sorted(DATASET_LOADERS.keys())}.",
     )
     parser.add_argument(
         "--model",
@@ -153,6 +92,12 @@ def main():
         type=int,
         default=None,
         help="Number of samples to process (default: all)"
+    )
+    parser.add_argument(
+        "--task_ids_file",
+        type=str,
+        default=None,
+        help="JSON file selecting SWE-bench instance IDs before any model calls",
     )
     parser.add_argument(
         "--split",
@@ -239,6 +184,15 @@ def main():
         shuffle=args.shuffle,
         seed=args.seed
     )
+    if args.task_ids_file:
+        selected_ids = load_task_ids(args.task_ids_file)
+        by_id = {sample["instance_id"]: sample for sample in samples}
+        missing = sorted(selected_ids - by_id.keys())
+        if missing:
+            raise ValueError(f"Task index contains unknown instance IDs: {missing}")
+        samples = [sample for sample in samples if sample["instance_id"] in selected_ids]
+        if len(samples) != len(selected_ids):
+            raise RuntimeError("Task index selection produced duplicate or missing samples")
     print(f"Processing {len(samples)} samples...")
     
     # Initialize extractor
