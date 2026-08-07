@@ -3,6 +3,39 @@
 Evaluation pipeline for the **SWE-bench Verified** domain in EvolvingIntent.
 This path is isolated from math / IF / SQL / search domains.
 
+## Decision-state extension (`swe-intent-state-experiments`)
+
+This branch extends the paper's native SWE pipeline rather than replacing it.
+The official fully-specified and evolving-intent conditions, 50-task subset,
+mini-swe-agent scaffold, and SWE-bench Docker harness remain the reference
+baseline. New experiments add future-blind memory conditions at the checkpoint
+before the final user turn:
+
+- `full_history`: the paper's role-preserving conversation history;
+- `active_oracle`: only the currently active software contract;
+- `versioned_oracle`: active, superseded, and dormant decisions with exact
+  activation rules and provenance;
+- `flat_summary_auto`: a future-blind free-form summary;
+- `intent_compiler_budgeted_auto`: a future-blind structured state under the
+  same token budget.
+
+The same checkpoint memory artifact must be reused byte-for-byte for current
+and reactivation futures. Model-facing inputs never contain the official gold
+patch, branch reference patch, or private tests. Final patches are scored by
+the existing official SWE-bench harness plus branch-specific tests on the
+evaluation host.
+
+The qingyuntop run is locked to one request and served model:
+
+```bash
+export OPENAI_API_KEY='...'
+export OPENAI_BASE_URL='https://api.qingyuntop.top/v1'
+export EVOLVING_INTENT_ALLOWED_MODEL='gpt-5.4-mini'
+```
+
+When the lock is set, a mismatched requested model fails before an API call and
+a mismatched `response.model` fails before its output reaches the agent.
+
 ## What this evaluates
 
 For SWE-bench, each scenario is a multi-turn conversation that ends in a real

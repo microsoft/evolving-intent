@@ -125,6 +125,21 @@ def clean_model_name(model: str) -> str:
     return model
 
 
+def validate_model_lock(request_model: str, served_model: Optional[str] = None) -> None:
+    """Enforce the optional request/served model lock used by SWE experiments."""
+    allowed = os.environ.get("EVOLVING_INTENT_ALLOWED_MODEL", "").strip()
+    if not allowed:
+        return
+    if clean_model_name(request_model) != allowed:
+        raise ValueError(
+            f"request model {request_model!r} does not match locked model {allowed!r}"
+        )
+    if served_model is not None and clean_model_name(served_model) != allowed:
+        raise RuntimeError(
+            f"served model {served_model!r} does not match locked model {allowed!r}"
+        )
+
+
 # =============================================================================
 # Model capability detectors
 # =============================================================================
@@ -239,6 +254,7 @@ def resolve_model_name(model: str) -> str:
     whose Azure deployment names differ from the canonical model id can map
     them explicitly.
     """
+    validate_model_lock(model)
     name = clean_model_name(model)
     if _select_backend() == "azure":
         return _azure_deployment_map().get(name, name)
@@ -263,7 +279,10 @@ def get_client(use_responses_api: bool = False):
             azure_endpoint=os.environ["AZURE_OPENAI_ENDPOINT"],
             api_version=api_version,
         )
-    return OpenAI(api_key=os.environ["OPENAI_API_KEY"])
+    return OpenAI(
+        api_key=os.environ["OPENAI_API_KEY"],
+        base_url=os.environ.get("OPENAI_BASE_URL"),
+    )
 
 
 def generate_json(
@@ -707,6 +726,7 @@ def generate_with_tools(
                     kwargs["max_tokens"] = max_tokens
 
             response = client.chat.completions.create(**kwargs)
+            validate_model_lock(model, getattr(response, "model", None))
             if not response.choices:
                 raise RuntimeError("API returned empty choices")
             return response
@@ -825,6 +845,7 @@ def generate_with_tools_responses(
                 api_params["reasoning"] = {"effort": reasoning_effort}
 
             response = client.responses.create(**api_params)
+            validate_model_lock(model, getattr(response, "model", None))
             return response
 
         except Exception as e:
