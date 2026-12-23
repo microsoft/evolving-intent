@@ -247,10 +247,10 @@ Any use of third-party trademarks or logos are subject to those third-party's po
 If you find our work useful, please consider citing:
 
 ```bibtex
-@article{tack2026llms,
+@inproceedings{tack2027llms,
     title={LLMs Get Lost in Evolving User Intent},
     author={Tack, Jihoon and Laban, Philippe and Neville, Jennifer},
-    journal={arXiv preprint arXiv:2607.20734},
-    year={2026},
+    booktitle={International Conference on Learning Representations},
+    year={2027},
 }
 ```
